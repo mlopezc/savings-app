@@ -1,0 +1,44 @@
+@startuml C4-Container-SavingsApp
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title C4 Container Diagram — SavingsApp
+
+' ─── Personas ───────────────────────────────────────────────────────────────
+
+Person(anonymous_user, "Usuario Anonimo", "Accede al sistema para\nregistrarse o iniciar sesion.")
+
+Person(authenticated_user, "Usuario Autenticado", "Gestiona cuentas bancarias\ny transacciones personales.")
+
+' ─── Sistema principal ──────────────────────────────────────────────────────
+
+System_Boundary(savings_app, "SavingsApp") {
+
+  Container(web_app, "Web Application", "Next.js 15 / React 19 / TypeScript", "Entrega la interfaz de usuario al navegador.\nImplementa App Router con rutas protegidas,\npaginas de autenticacion y gestion de cuentas.\nEjecuta en Node.js en el servidor y como\nJavaScript en el navegador del cliente.")
+
+  Container(api_app, "REST API", "ASP.NET Core 9 / Minimal APIs / .NET 9", "Expone endpoints HTTP para autenticacion,\ngestion de cuentas y transacciones.\nVerifica JWT en cada peticion protegida.\nCalcula saldos y valida reglas de negocio.")
+
+  ContainerDb(sqlite_db, "Database", "SQLite 3 / EF Core 9", "Almacena usuarios, cuentas y transacciones.\nBase de datos de archivo unico (savingsapp.db).\nSchema creado con EnsureCreatedAsync.\nSeed de usuario demo en cada arranque.")
+
+}
+
+' ─── Sistemas externos ──────────────────────────────────────────────────────
+
+System_Ext(google_fonts, "Google Fonts CDN", "Provee la fuente tipografica Manrope\n(pesos 400–800) via CSS @import.")
+
+' ─── Relaciones ─────────────────────────────────────────────────────────────
+
+Rel(anonymous_user, web_app, "Accede a /login y /register", "HTTPS / HTML+JS")
+Rel(authenticated_user, web_app, "Navega al dashboard y cuentas", "HTTPS / HTML+JS")
+
+Rel(anonymous_user, api_app, "POST /auth/register\nPOST /auth/login", "HTTP / JSON")
+Rel(authenticated_user, api_app, "GET|POST /accounts\nGET|POST /accounts/{id}/*", "HTTP / JSON\nBearer JWT")
+
+Rel(web_app, api_app, "Llama a la API desde el navegador\n(NEXT_PUBLIC_API_BASE_URL)", "HTTP / JSON\nBearer JWT")
+Rel(api_app, sqlite_db, "Lee y escribe entidades via ORM", "EF Core / SQLite driver")
+Rel(web_app, google_fonts, "Carga fuente Manrope al iniciar", "HTTPS / CSS @import")
+
+@enduml

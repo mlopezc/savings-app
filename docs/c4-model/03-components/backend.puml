@@ -1,0 +1,93 @@
+@startuml C4-Component-Backend-SavingsApp
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title C4 Component Diagram - SavingsApp.Api (REST API)
+
+' --- Actor externo ---
+
+Person(browser_client, "Navegador / Cliente", "Envia peticiones HTTP con\no sin JWT Bearer token.")
+
+' --- Contenedor: REST API ---
+
+Container_Boundary(api, "SavingsApp.Api - REST API") {
+
+  ' -- Capa: Middleware / Bootstrap --
+  Component(program, "Bootstrap", "ASP.NET Core 9 / Kestrel\nProgram.cs", "Configura DI, middleware pipeline,\nCORS, autenticacion JWT, mapeo de\nendpoints, seed de datos y arranque\ndel servidor Kestrel.")
+
+  Component(jwt_middleware, "JWT Bearer Middleware", "Microsoft.AspNetCore\n.Authentication.JwtBearer 9.0.0", "Intercepta peticiones entrantes,\nvalida el token HS256 y puebla\nel ClaimsPrincipal del contexto HTTP.\nValidacion de issuer, audience,\nlifetime y firma.")
+
+  ' -- Capa: Endpoints --
+  Component(auth_endpoints, "AuthEndpoints", "C# / Minimal API\nMapGroup('/auth')", "Expone POST /auth/register y\nPOST /auth/login. Delega logica\na AuthService. Devuelve AuthResponse\ncon token JWT y email.")
+
+  Component(account_endpoints, "AccountEndpoints", "C# / Minimal API\nMapGroup('/accounts')", "Expone GET y POST /accounts,\nGET /accounts/[id].\nRequiere autenticacion JWT.\nExtrae userId del claim\nNameIdentifier.")
+
+  Component(transaction_endpoints, "TransactionEndpoints", "C# / Minimal API\nMapGroup('/accounts/[id]')", "Expone GET /transactions,\nPOST /deposit y POST /withdraw\npara una cuenta especifica.\nRequiere autenticacion JWT.")
+
+  ' -- Capa: Services --
+  Component(auth_service, "AuthService", "C# / Scoped DI\nServices/AuthService.cs", "Registra usuarios hasheando la\ncontrasena con BCrypt. Valida\ncredenciales con BCrypt.Verify.\nGenera tokens JWT firmados HS256\ncon expiracion de 8 horas.")
+
+  Component(account_service, "AccountService", "C# / Scoped DI\nServices/AccountService.cs", "Crea y lista cuentas del usuario.\nCalcula el saldo como suma\nde transacciones. Verifica\npropiedad del recurso antes\nde operar.")
+
+  Component(transaction_service, "TransactionService", "C# / Scoped DI\nServices/TransactionService.cs", "Registra depositos y retiros.\nValida que el saldo sea suficiente\nantes de un retiro. Devuelve\ntransacciones paginadas por fecha DESC.")
+
+  ' -- Capa: Security --
+  Component(jwt_config, "JwtConfiguration", "C# / static class\nSecurity/JwtConfiguration.cs", "Lee Jwt:Key, Jwt:Issuer y\nJwt:Audience de IConfiguration.\nValida que la clave tenga al menos\n32 bytes. Provee valores por defecto\npara entorno de desarrollo.")
+
+  ' -- Capa: Data --
+  Component(db_context, "AppDbContext", "Entity Framework Core 9\nData/AppDbContext.cs", "Define DbSets para Users, Accounts\ny Transactions. Configura indices,\nconstraints, longitudes maximas\ny relaciones con CASCADE en\nOnModelCreating.")
+
+  ' -- Capa: Models --
+  Component(models, "Domain Models", "C# POCO\nModels/User, Account, Transaction", "Entidades de dominio con Guid PKs.\nUser tiene lista de Accounts.\nAccount tiene lista de Transactions.\nSin logica de negocio, solo datos.")
+
+  ' -- Capa: DTOs --
+  Component(dtos, "DTOs", "C# record types (inmutables)\nDTOs/Auth, Account, Transaction", "Contratos de entrada/salida de la API.\nDesacoplados de los modelos de dominio.\nAuthDtos, AccountDtos, TransactionDtos.\nPagedTransactionsResponse para paginacion.")
+
+}
+
+' --- Base de datos externa al contenedor ---
+
+ContainerDb(sqlite_db, "Database", "SQLite 3", "Archivo savingsapp.db.\nTablas: Users, Accounts, Transactions.")
+
+' --- Relaciones ---
+
+' Entrada
+Rel(browser_client, jwt_middleware, "Toda peticion entrante pasa por aqui", "HTTP / Bearer JWT")
+Rel(jwt_middleware, auth_endpoints, "Peticiones a /auth/*\n(sin auth requerida)", "HTTP pipeline")
+Rel(jwt_middleware, account_endpoints, "Peticiones a /accounts/*\n(JWT validado)", "HTTP pipeline + ClaimsPrincipal")
+Rel(jwt_middleware, transaction_endpoints, "Peticiones a /accounts/[id]/*\n(JWT validado)", "HTTP pipeline + ClaimsPrincipal")
+
+' Bootstrap -> Endpoints (registro)
+Rel(program, auth_endpoints, "Registra rutas en arranque", "MapAuthEndpoints()")
+Rel(program, account_endpoints, "Registra rutas en arranque", "MapAccountEndpoints()")
+Rel(program, transaction_endpoints, "Registra rutas en arranque", "MapTransactionEndpoints()")
+Rel(program, db_context, "Inicializa schema y ejecuta seed", "EnsureCreatedAsync()")
+
+' Endpoints -> Services
+Rel(auth_endpoints, auth_service, "Delega registro y login", "DI / metodos async")
+Rel(account_endpoints, account_service, "Delega CRUD de cuentas", "DI / metodos async")
+Rel(transaction_endpoints, transaction_service, "Delega operaciones y listado", "DI / metodos async")
+
+' Services -> Security
+Rel(auth_service, jwt_config, "Obtiene clave, issuer y audience", "static call")
+
+' Services -> Data
+Rel(auth_service, db_context, "Consulta y persiste Users", "EF Core LINQ / async")
+Rel(account_service, db_context, "Consulta y persiste Accounts", "EF Core LINQ / async")
+Rel(transaction_service, db_context, "Consulta y persiste Transactions", "EF Core LINQ / async")
+
+' Services -> DTOs
+Rel(auth_service, dtos, "Produce AuthResponse", "C# record instantiation")
+Rel(account_service, dtos, "Produce AccountResponse, AmountRequest", "C# record instantiation")
+Rel(transaction_service, dtos, "Produce PagedTransactionsResponse", "C# record instantiation")
+
+' Data -> Models
+Rel(db_context, models, "Mapea entidades via EF Core", "ORM entity mapping")
+
+' Data -> DB externo
+Rel(db_context, sqlite_db, "Lee y escribe via EF Core SQLite provider", "SQLite / archivo local")
+
+@enduml

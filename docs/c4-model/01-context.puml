@@ -1,0 +1,30 @@
+@startuml C4-Context-SavingsApp
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title C4 Context Diagram — SavingsApp
+
+' ─── Personas ───────────────────────────────────────────────────────────────
+
+Person(anonymous_user, "Usuario Anonimo", "Persona sin cuenta. Puede registrarse\no iniciar sesion para acceder al sistema.")
+
+Person(authenticated_user, "Usuario Autenticado", "Persona con cuenta registrada.\nGestiona cuentas bancarias propias,\nrealiza depositos, retiros y consulta\nsu historial de transacciones.")
+
+' ─── Sistema principal ──────────────────────────────────────────────────────
+
+System(savings_app, "SavingsApp", "Aplicacion web de gestion de finanzas\npersonales. Permite registrar cuentas\n(Checking / Savings), operar sobre ellas\ny consultar el historial de movimientos.")
+
+' ─── Sistemas externos ──────────────────────────────────────────────────────
+
+System_Ext(google_fonts, "Google Fonts CDN", "Servicio de fuentes tipograficas.\nProvee la fuente Manrope utilizada\nen la interfaz de usuario.")
+
+' ─── Relaciones ─────────────────────────────────────────────────────────────
+
+Rel(anonymous_user, savings_app, "Se registra o inicia sesion", "HTTPS / JSON")
+Rel(authenticated_user, savings_app, "Gestiona cuentas y transacciones", "HTTPS / JSON")
+Rel(savings_app, google_fonts, "Carga la fuente Manrope al abrir la app", "HTTPS / CSS @import")
+
+@enduml

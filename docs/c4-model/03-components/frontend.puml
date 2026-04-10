@@ -1,0 +1,97 @@
+@startuml C4-Component-Frontend-SavingsApp
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title C4 Component Diagram - SavingsApp.Web (Web Application)
+
+' --- Actor externo ---
+
+Person(user, "Usuario", "Interactua con la app\ndesde el navegador.")
+
+' --- Contenedor: Web Application ---
+
+Container_Boundary(web, "SavingsApp.Web - Next.js 15 Web Application") {
+
+  ' -- Capa: Layout / Bootstrap --
+  Component(root_layout, "RootLayout", "Next.js / React Server Component\napp/layout.tsx", "Layout raiz de la aplicacion.\nDefine la estructura html y body.\nDeclara metadata global.\nImporta globals.css y la fuente\nManrope via CSS @import.")
+
+  ' -- Capa: Paginas --
+  Component(home_page, "HomePage", "Next.js Server Component\napp/page.tsx", "Punto de entrada de la app.\nEjecuta redirect() a /dashboard\nen el servidor. Sin render propio.")
+
+  Component(login_page, "LoginPage", "Next.js / React Client Component\napp/(auth)/login/page.tsx", "Formulario de inicio de sesion.\nRedirige a /dashboard si hay token.\nLlama POST /auth/login.\nAlmacena JWT y navega a /dashboard.")
+
+  Component(register_page, "RegisterPage", "Next.js / React Client Component\napp/(auth)/register/page.tsx", "Formulario de registro de usuario.\nLlama POST /auth/register.\nAlmacena JWT y navega a /dashboard.")
+
+  Component(dashboard_page, "DashboardPage", "Next.js / React Client Component\napp/dashboard/page.tsx", "Vista principal autenticada.\nRedirige a /login si no hay token.\nCarga lista de cuentas via GET /accounts.\nPermite crear nuevas cuentas.\nRenderiza AccountCard por cada cuenta.")
+
+  Component(account_detail_page, "AccountDetailPage", "Next.js / React Client Component\napp/accounts/[id]/page.tsx", "Vista de detalle de una cuenta.\nRedirige a /login si no hay token.\nCarga cuenta y transacciones.\nRenderiza DepositWithdrawForm\ny TransactionList.")
+
+  ' -- Capa: Componentes reutilizables --
+  Component(account_card, "AccountCard", "React Client Component\ncomponents/AccountCard.tsx", "Tarjeta de cuenta con nombre,\ntipo, moneda y saldo.\nNavega a /accounts/[id] al hacer click.\nUsa Tailwind con hover effect.")
+
+  Component(deposit_withdraw_form, "DepositWithdrawForm", "React Client Component\ncomponents/DepositWithdrawForm.tsx", "Formulario de deposito o retiro.\nRecibe accountId y onSuccess callback.\nLlama POST /deposit o /withdraw.\nMuestra errores de la API inline.")
+
+  Component(transaction_list, "TransactionList", "React Client Component\ncomponents/TransactionList.tsx", "Lista paginada de transacciones.\nMuestra tipo, importe, descripcion\ny fecha de cada movimiento.\nColorea segun tipo: deposito/retiro.")
+
+  ' -- Capa: Libreria / Infraestructura --
+  Component(api_client, "API Client", "TypeScript / Fetch API\nlib/api.ts", "Funcion generica apiFetch<T>.\nInyecta Content-Type: application/json.\nInyecta Bearer token si disponible.\nLanza ApiError con status HTTP\ncuando response.ok es false.\nDefine tipos: Account, Transaction,\nPagedTransactions, AuthResponse.")
+
+  Component(auth_store, "Auth Store", "TypeScript / localStorage\nlib/auth.ts", "Gestiona el JWT en localStorage\nbajo la clave 'savings_app_token'.\nFunciones: getToken, setToken,\nclearToken, isAuthenticated.\nGuard SSR: comprueba typeof window.")
+
+}
+
+' --- Sistemas externos ---
+
+Container(api_app, "REST API", "ASP.NET Core 9", "Backend que expone\nendpoints HTTP/JSON.")
+
+System_Ext(google_fonts, "Google Fonts CDN", "Provee la fuente Manrope\nvia HTTPS / CSS.")
+
+' --- Relaciones ---
+
+' Usuario -> Paginas
+Rel(user, root_layout, "Toda navegacion pasa por el layout", "HTTPS / HTML")
+Rel(user, login_page, "Accede a /login", "HTTPS / HTML+JS")
+Rel(user, register_page, "Accede a /register", "HTTPS / HTML+JS")
+Rel(user, dashboard_page, "Accede a /dashboard", "HTTPS / HTML+JS")
+Rel(user, account_detail_page, "Accede a /accounts/[id]", "HTTPS / HTML+JS")
+
+' Layout wraps pages
+Rel(root_layout, home_page, "Envuelve como children", "React tree")
+Rel(root_layout, login_page, "Envuelve como children", "React tree")
+Rel(root_layout, dashboard_page, "Envuelve como children", "React tree")
+Rel(root_layout, account_detail_page, "Envuelve como children", "React tree")
+
+' HomePage redirect
+Rel(home_page, dashboard_page, "redirect() en el servidor", "Next.js server redirect")
+
+' Pages -> Components
+Rel(dashboard_page, account_card, "Renderiza uno por cuenta", "React props: Account")
+Rel(account_detail_page, deposit_withdraw_form, "Renderiza con accountId", "React props: accountId, onSuccess")
+Rel(account_detail_page, transaction_list, "Renderiza con transacciones", "React props: PagedTransactions")
+
+' Pages -> API Client
+Rel(login_page, api_client, "apiFetch POST /auth/login", "TypeScript call")
+Rel(register_page, api_client, "apiFetch POST /auth/register", "TypeScript call")
+Rel(dashboard_page, api_client, "apiFetch GET /accounts\napiFetch POST /accounts", "TypeScript call")
+Rel(account_detail_page, api_client, "apiFetch GET /accounts/[id]\napiFetch GET /accounts/[id]/transactions", "TypeScript call")
+Rel(deposit_withdraw_form, api_client, "apiFetch POST /deposit o /withdraw", "TypeScript call")
+
+' Pages -> Auth Store
+Rel(login_page, auth_store, "setToken() tras login exitoso\nisAuthenticated() en mount", "TypeScript call")
+Rel(register_page, auth_store, "setToken() tras registro exitoso", "TypeScript call")
+Rel(dashboard_page, auth_store, "isAuthenticated() - guard de ruta", "TypeScript call")
+Rel(account_detail_page, auth_store, "isAuthenticated() - guard de ruta", "TypeScript call")
+
+' API Client -> Auth Store
+Rel(api_client, auth_store, "getToken() para inyectar\nBearer en cada peticion", "TypeScript call")
+
+' API Client -> REST API
+Rel(api_client, api_app, "Peticiones HTTP con JSON\ny Bearer JWT", "HTTP / JSON")
+
+' Layout -> Google Fonts
+Rel(root_layout, google_fonts, "Carga Manrope via @import CSS", "HTTPS / CSS")
+
+@enduml
