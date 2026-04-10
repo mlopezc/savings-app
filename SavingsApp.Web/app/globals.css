@@ -1,0 +1,23 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply min-h-screen bg-slate-100 text-ink antialiased;
+  background-image:
+    radial-gradient(circle at top left, rgba(20, 184, 166, 0.22), transparent 24rem),
+    radial-gradient(circle at bottom right, rgba(251, 191, 36, 0.18), transparent 24rem);
+}
+
+input,
+select,
+button,
+textarea {
+  @apply outline-none;
+}
